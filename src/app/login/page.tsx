@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, Field, Notice, useNow } from "@/components/auth/ui";
 import { AppShell } from "@/components/layout/AppShell";
 import { api, ApiError, errorMessage } from "@/lib/api-client";
+import { takeReturn } from "@/lib/return-to";
 
 type Step = "code" | "passkey" | "recovery";
 
@@ -31,7 +32,7 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      if ((await work()) !== false) router.push("/account");
+      if ((await work()) !== false) router.push(takeReturn());
       else setBusy(false);
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "start_again") setStep("code");

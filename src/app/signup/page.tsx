@@ -7,6 +7,7 @@ import { emptyDraft, PatternForm } from "@/components/auth/PatternForm";
 import { Button, Card, Field, Notice } from "@/components/auth/ui";
 import { AppShell } from "@/components/layout/AppShell";
 import { api, errorMessage } from "@/lib/api-client";
+import { takeReturn } from "@/lib/return-to";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function SignUpPage() {
     setError("");
     try {
       await api("POST", "signup", { username, displayName, ...draft });
-      router.push("/account");
+      router.push(takeReturn());
     } catch (cause) {
       setError(errorMessage(cause));
       setBusy(false);

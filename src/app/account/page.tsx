@@ -1,9 +1,10 @@
 "use client";
 
-import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { KeyRound, LogOut, Plus } from "lucide-react";
+import { startRegistration } from "@simplewebauthn/browser";
+import { Download, KeyRound, LogOut, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useProtectedChange } from "@/components/auth/ConfirmIdentity";
 import { emptyDraft, PatternForm } from "@/components/auth/PatternForm";
 import { Button, Card, Field, Notice } from "@/components/auth/ui";
 import { AppShell } from "@/components/layout/AppShell";
@@ -14,6 +15,7 @@ interface Account {
   devices: { id: string; name: string; type: string; backedUp: boolean; createdAt: string; lastUsedAt: string | null }[];
   sessions: { id: string; mode: string; userAgent: string | null; createdAt: string; current: boolean }[];
   events: { id: string; event: string; severity: "info" | "warning" | "critical"; createdAt: string }[];
+  apps: { id: string; name: string; lastUsedAt: string }[];
   recoveryCodesLeft: number;
 }
 
@@ -32,6 +34,12 @@ const EVENTS: Record<string, string> = {
   "recovery.code_rejected": "Wrong recovery code",
   "session.revoked": "A session was ended",
   "session.signed_out": "Signed out",
+  "app.signed_in": "Signed in to another app",
+  "app.disconnected": "App disconnected",
+  "app.registered": "App registered",
+  "app.deleted": "App deleted",
+  "app.code_reused": "An app sign-in code was used twice. Access was cancelled.",
+  "account.exported": "Data downloaded",
 };
 const MODES: Record<string, string> = {
   manual: "Variable password",
@@ -53,57 +61,23 @@ function browserName(agent: string | null): string {
 export default function AccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
-  const [pending, setPending] = useState<(() => Promise<void>) | null>(null);
-  const [confirmCode, setConfirmCode] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [loadError, setLoadError] = useState("");
+  const [deleteName, setDeleteName] = useState("");
 
   const load = useCallback(async () => {
     try {
       setAccount(await api<Account>("GET", "account"));
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "signed_out") router.replace("/login");
-      else setError(errorMessage(cause));
+      else setLoadError(errorMessage(cause));
     }
   }, [router]);
   useEffect(() => void load(), [load]);
 
-  useEffect(() => {
-    if (pending) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [pending]);
-
-  /** Runs a change. If the server wants fresh proof, asks for it and then retries. */
-  async function change(work: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    try {
-      await work();
-      await load();
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.code === "confirm_identity") setPending(() => work);
-      else setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirm(prove: () => Promise<void>) {
-    const work = pending;
-    setError("");
-    try {
-      await prove();
-      setPending(null);
-      setConfirmCode("");
-      if (work) await change(work);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
-  }
+  const { change, busy, error, dialog } = useProtectedChange(Boolean(account?.devices.length), load);
 
   const addPasskey = () =>
     change(async () => {
@@ -119,11 +93,11 @@ export default function AccountPage() {
   if (!account) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-3xl px-6 py-12 text-sm text-slate-400">{error ? <Notice tone="error">{error}</Notice> : "Loading your account…"}</div>
+        <div className="mx-auto max-w-3xl px-6 py-12 text-sm text-slate-400">{loadError ? <Notice tone="error">{loadError}</Notice> : "Loading your account…"}</div>
       </AppShell>
     );
   }
-  const { profile, devices, sessions, events, recoveryCodesLeft } = account;
+  const { profile, devices, sessions, events, apps, recoveryCodesLeft } = account;
 
   return (
     <AppShell>
@@ -145,7 +119,7 @@ export default function AccountPage() {
           </Button>
         </div>
 
-        {error && !pending && <Notice tone="error">{error}</Notice>}
+        {error && <Notice tone="error">{error}</Notice>}
 
         {codes && (
           <Card title="Save your recovery codes" note="Each one replaces your passkey once if you lose your device. They won't be shown again.">
@@ -288,6 +262,23 @@ export default function AccountPage() {
           ))}
         </Card>
 
+        <Card
+          title="Connected apps"
+          note={apps.length ? "Sites you signed in to with UVAS." : "Sites you sign in to with UVAS will appear here. Try the demo app to see how it works."}
+        >
+          {apps.map((app) => (
+            <div key={app.id} className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-slate-100">{app.name}</p>
+                <p className="text-xs text-slate-400">Last used {when(app.lastUsedAt)}</p>
+              </div>
+              <Button tone="quiet" onClick={() => change(async () => void (await api("POST", "apps/disconnect", { id: app.id })))}>
+                Disconnect
+              </Button>
+            </div>
+          ))}
+        </Card>
+
         <Card title="Security activity">
           <ul className="space-y-2.5">
             {events.map((event) => (
@@ -299,49 +290,51 @@ export default function AccountPage() {
             ))}
           </ul>
         </Card>
+
+        <Card title="Your data" note="Download everything UVAS holds about you, or delete it for good.">
+          <Button
+            tone="quiet"
+            disabled={busy}
+            onClick={() =>
+              change(async () => {
+                const data = await api("POST", "account/export", {});
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+                link.download = "uvas-data.json";
+                link.click();
+                URL.revokeObjectURL(link.href);
+              })
+            }
+          >
+            <Download className="h-4 w-4" />
+            Download my data
+          </Button>
+          <form
+            className="space-y-4 border-t border-slate-800 pt-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void change(async () => {
+                await api("POST", "account/delete", { username: deleteName });
+                router.replace("/");
+              });
+            }}
+          >
+            <Field
+              label={`To delete your account, type ${profile.username}`}
+              autoComplete="off"
+              autoCapitalize="none"
+              value={deleteName}
+              onChange={(e) => setDeleteName(e.target.value)}
+              hint="This removes your account, passkeys and apps. It can't be undone."
+            />
+            <Button type="submit" tone="danger" disabled={busy || deleteName.toLowerCase() !== profile.username.toLowerCase()}>
+              Delete account
+            </Button>
+          </form>
+        </Card>
       </div>
 
-      <dialog
-        ref={dialog}
-        onClose={() => setPending(null)}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-slate-700 bg-[#0b1121] p-6 text-slate-100 backdrop:bg-black/70"
-      >
-        <h2 className="text-lg font-bold">Confirm it&apos;s you</h2>
-        <p className="mt-1 text-sm text-slate-400">This changes how your account is protected.</p>
-        <div className="mt-5 space-y-4">
-          {devices.length > 0 ? (
-            <Button
-              className="w-full"
-              onClick={() =>
-                confirm(async () => {
-                  const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("POST", "confirm/options", {});
-                  await api("POST", "confirm/passkey", { response: await startAuthentication({ optionsJSON }) });
-                })
-              }
-            >
-              <KeyRound className="h-4 w-4" />
-              Use passkey
-            </Button>
-          ) : (
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void confirm(async () => void (await api("POST", "confirm/code", { code: confirmCode })));
-              }}
-            >
-              <Field label="Variable password for this minute" type="password" autoComplete="off" value={confirmCode} onChange={(e) => setConfirmCode(e.target.value)} />
-              <Button type="submit" className="w-full">
-                Confirm
-              </Button>
-            </form>
-          )}
-          <Button tone="quiet" className="w-full" onClick={() => setPending(null)}>
-            Cancel
-          </Button>
-          {error && <Notice tone="error">{error}</Notice>}
-        </div>
-      </dialog>
+      {dialog}
     </AppShell>
   );
 }

@@ -15,8 +15,8 @@ import {
   type AttackReport,
 } from "@/lib/variable-login";
 
-const TRIALS = 200;
-const EXAMPLE_SECRET = "mango#tree7";
+const TRIALS = 100;
+const EXAMPLE_SECRET = "mango-tree-river";
 const CAPTURED = new Date("2026-12-01T11:00:00Z");
 const LATER = new Date(CAPTURED.getTime() + 2 * 1440 * MINUTE_MS + 95 * MINUTE_MS);
 const ZONE = "Asia/Kolkata";
@@ -38,7 +38,7 @@ function runLab(dsl: string): Result | string {
     report: simulateAttacks(compiled.recipe, TRIALS),
     seen,
     needed: composeCode(renderFrame(compiled.recipe, LATER)!, EXAMPLE_SECRET),
-    guesses: informedGuesses(seen, CAPTURED, LATER, ZONE),
+    guesses: informedGuesses([{ code: seen, at: CAPTURED }], LATER, ZONE),
   };
 }
 
@@ -70,7 +70,7 @@ export default function LabPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Attack Lab</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-            Someone watches you type your password once. How often can they get in later? Pick a pattern, or write your own, and the lab attacks it {TRIALS} times.
+            Someone watches you type your password. How often can they get in later? Pick a pattern, or write your own, and the lab attacks it {TRIALS} times.
           </p>
         </div>
 
@@ -93,10 +93,11 @@ export default function LabPage() {
 
         {result && typeof result !== "string" && (
           <>
-            <div className="grid gap-3 sm:grid-cols-3" data-testid="lab-results">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="lab-results">
               <Rate label="Same code, 5 minutes later" note="A normal password would score 100% here." value={result.report.replaySoon} />
               <Rate label="Same code, next day, same time" note="High when the pattern has no date in it." value={result.report.replayNextDay} />
-              <Rate label="Attacker who works it out" note={`Knows how UVAS works and gets ${GUESSES_BEFORE_LOCK} guesses, up to 30 days later.`} value={result.report.informed} />
+              <Rate label="Clever thief, saw 1 code" note={`Knows how UVAS works and gets ${GUESSES_BEFORE_LOCK} guesses, up to 30 days later.`} value={result.report.informed} />
+              <Rate label="Clever thief, saw 2 codes" note="Comparing two codes gives most patterns away." value={result.report.informedTwice} />
             </div>
             <Card title="One attack, step by step" note={`Example secret: ${EXAMPLE_SECRET}. Seen on Tuesday 1 December at 16:30, attacked on Thursday at 18:05.`}>
               <dl className="space-y-3 text-sm">
@@ -125,7 +126,7 @@ export default function LabPage() {
 
         <Card title="What this does and doesn't prove">
           <p className="text-sm leading-relaxed text-slate-300">
-            These numbers are a best case for the pattern. A person who sees two codes, or who knows your exact rule, can do better than this attacker. That is why UVAS adds a passkey: with one on the account, even a correct variable password does not open it.
+            A pattern stops a copied password from being used again, but it does not stop someone patient enough to see two. A cleverer thief than this one would do better still. That is why UVAS adds a passkey: with one on the account, even a correct variable password does not open it.
           </p>
         </Card>
       </div>

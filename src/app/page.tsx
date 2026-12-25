@@ -77,11 +77,11 @@ export default function HomePage() {
                   Attack a pattern
                 </Link>
                 <Link
-                  href="/studio"
+                  href="/learn"
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 text-sm font-medium text-slate-300 transition hover:border-slate-600 hover:text-white"
                 >
                   <Blocks className="h-4 w-4 text-indigo-400" />
-                  Pattern Studio
+                  How it works
                 </Link>
               </div>
             </div>
@@ -98,7 +98,7 @@ export default function HomePage() {
                   TIME = 1630
                 </span>
                 <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-emerald-400/40 bg-[#0b1328] px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 shadow">
-                  T mango#tree7 0361 01
+                  T·lamp-river-goat·0361·01
                 </span>
                 <span className="absolute left-0 top-1/2 -translate-x-3 -translate-y-1/2 rounded-lg border border-indigo-400/40 bg-[#0b1328] px-2 py-1 font-mono text-[10px] text-indigo-200 shadow">
                   REVERSE(TIME)

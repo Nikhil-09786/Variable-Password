@@ -54,10 +54,17 @@ export function PatternForm({ draft, onChange }: { draft: PatternDraft; onChange
   }, []);
 
   const compiled = useMemo(() => compileRecipe({ dsl, joinSeparator, timezone }), [dsl, joinSeparator, timezone]);
-  const strength = useMemo(
-    () => (compiled.ok ? { daily: repeatsDaily(compiled.recipe), report: simulateAttacks(compiled.recipe, 40) } : null),
-    [compiled]
-  );
+  const [strength, setStrength] = useState<{ daily: boolean; oneCode: number } | null>(null);
+  useEffect(() => {
+    setStrength(null);
+    if (!compiled.ok) return;
+    // Waits for a pause in typing, because the simulation takes a moment.
+    const timer = setTimeout(
+      () => setStrength({ daily: repeatsDaily(compiled.recipe), oneCode: simulateAttacks(compiled.recipe, 20).informed }),
+      500
+    );
+    return () => clearTimeout(timer);
+  }, [compiled]);
   const frame = compiled.ok && now ? renderFrame(compiled.recipe, now) : null;
   const secretProblem = draft.secret ? checkSecret(draft.secret) : null;
   const choices: Choice[] = [...LOGIN_TEMPLATES, ...saved];
@@ -116,7 +123,7 @@ export function PatternForm({ draft, onChange }: { draft: PatternDraft; onChange
           value={draft.secret}
           onChange={(e) => onChange({ ...draft, secret: e.target.value })}
           className="pr-11 font-mono"
-          hint={secretProblem ?? "8 to 32 characters. Don't reuse it from another site."}
+          hint={secretProblem ?? "At least 15 characters. Three random words work well, like lamp-river-goat."}
         />
         <button
           type="button"
@@ -144,15 +151,16 @@ export function PatternForm({ draft, onChange }: { draft: PatternDraft; onChange
         </div>
       )}
 
-      {strength && (strength.daily || strength.report.informed >= 0.2) && (
+      {strength && (strength.daily || strength.oneCode >= 0.2) && (
         <Notice tone="warning">
-          {strength.report.informed >= 0.2
-            ? `Easy to work out: in a quick simulation, someone who saw one code got into ${Math.round(strength.report.informed * 100)}% of accounts. `
-            : ""}
-          {strength.daily ? "It also has no date, so a code seen today works again tomorrow at the same time. " : ""}
-          Add your own numbers, such as ADD(MINUTE, 23), and add a passkey after signing up.
+          {strength.oneCode >= 0.2 ? "Easy to work out: someone who sees one code can often guess the next. " : ""}
+          {strength.daily ? "It has no date, so a code seen today works again tomorrow at the same time. " : ""}
+          Add your own numbers, such as ADD(MINUTE, 23).
         </Notice>
       )}
+      <p className="text-xs leading-relaxed text-slate-400">
+        Someone who sees two of your codes can usually work out any pattern. Add a passkey after signing up, and that no longer matters.
+      </p>
 
       <Field
         label="Practice: type your full password for this minute"

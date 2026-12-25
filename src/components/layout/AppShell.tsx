@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Blocks,
+  BookOpen,
+  BriefcaseBusiness,
+  Code2,
   FlaskConical,
   FolderKanban,
   Layers,
@@ -18,12 +21,18 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Orbit },
+  { href: "/learn", label: "How it works", icon: BookOpen },
   { href: "/studio", label: "Pattern Studio", icon: Blocks },
   { href: "/simulator", label: "Simulator", icon: FlaskConical },
-  { href: "/patterns", label: "My Patterns", icon: FolderKanban },
   { href: "/lab", label: "Attack Lab", icon: Swords },
-  { href: "/architecture", label: "Security", icon: Layers },
+  { href: "/demo", label: "Demo app", icon: BriefcaseBusiness },
   { href: "/account", label: "Account", icon: UserRound },
+] as const;
+
+const MORE_ITEMS = [
+  { href: "/patterns", label: "My Patterns", icon: FolderKanban },
+  { href: "/developers", label: "Developers", icon: Code2 },
+  { href: "/architecture", label: "Security", icon: Layers },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -84,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <nav className="border-t border-slate-800 bg-[#080d1a] px-4 py-3 lg:hidden" aria-label="Mobile Navigation">
             <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
+              {[...NAV_ITEMS, ...MORE_ITEMS].map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
@@ -113,9 +122,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-slate-800/80 bg-[#050811] py-6 text-xs text-slate-400">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>
-            UVAS: a password that changes every minute, backed by passkeys.
-          </p>
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="More pages">
+            {MORE_ITEMS.map((item) => (
+              <Link key={item.href} href={item.href} className="hover:text-white">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <p className="text-slate-400">
             A student project by Nikhil Yadav. Not audited; don&apos;t protect real accounts with it.
           </p>

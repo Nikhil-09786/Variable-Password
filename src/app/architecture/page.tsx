@@ -49,8 +49,12 @@ const PHASES = [
   {
     phase: "Phase 5",
     title: "Sign in to other apps",
-    status: "planned",
-    items: ["OAuth 2.0 with PKCE and OpenID Connect", "Developer portal and client libraries"],
+    status: "implemented",
+    items: [
+      "OpenID Connect provider with PKCE",
+      "A different user id for each app",
+      "Demo app, consent page and developer page",
+    ],
   },
   {
     phase: "Phase 6",
@@ -77,6 +81,9 @@ const SCHEMA_TABLES = [
   "used_code_frames",
   "login_tickets",
   "auth_throttle",
+  "signing_keys",
+  "authorization_codes",
+  "access_tokens",
 ] as const;
 
 export default function ArchitecturePage() {
@@ -95,7 +102,7 @@ export default function ArchitecturePage() {
           <p className="text-xs leading-relaxed text-slate-300">
             Your secret, recovery codes and session tokens are stored only as hashes, and full codes are not
             stored at all. For passkeys it keeps the public key, because the private key never leaves your device. Every table has row level security on,
-            so only the UVAS server can read it. The studio pattern tables and the phase 5 tables exist but are not used yet.
+            so only the UVAS server can read it. The four studio pattern tables exist but are not used yet.
           </p>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
