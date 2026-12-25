@@ -14,7 +14,7 @@ import {
   type CompiledRecipe,
 } from "../index";
 
-const SECRET = "mango#tree7";
+const SECRET = "mango-tree-river";
 /** Tuesday 1 December 2026, 16:30 in India. */
 const NOW = new Date("2026-12-01T11:00:20Z");
 
@@ -88,8 +88,8 @@ describe("login recipe", () => {
   });
 
   it("checks the secret itself", () => {
-    expect(checkSecret("short")).toContain("at least 8");
-    expect(checkSecret("aaaaaaaaaa")).toContain("different");
+    expect(checkSecret("short")).toContain("at least 15");
+    expect(checkSecret("a".repeat(20))).toContain("different");
     expect(checkSecret("has a space")).toContain("without spaces");
     expect(checkSecret(SECRET)).toBeNull();
   });
@@ -98,7 +98,7 @@ describe("login recipe", () => {
 describe("attack simulation", () => {
   it("an attacker who saw one simple code can rebuild it later", () => {
     const later = new Date(NOW.getTime() + 95 * MINUTE_MS); // 18:05
-    expect(informedGuesses(`${SECRET}1630`, NOW, later, "Asia/Kolkata")).toContain(`${SECRET}1805`);
+    expect(informedGuesses([{ code: `${SECRET}1630`, at: NOW }], later, "Asia/Kolkata")).toContain(`${SECRET}1805`);
   });
 
   it("is reproducible, and ranks maths patterns above simple ones", () => {

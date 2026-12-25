@@ -32,8 +32,9 @@ export interface Frame {
 
 export const MINUTE_MS = 60_000;
 export const MAX_DSL_LENGTH = 2_000;
-export const MIN_SECRET_LENGTH = 8;
-export const MAX_SECRET_LENGTH = 32;
+/** NIST SP 800-63B-4: at least 15 characters when a password can be the only factor. */
+export const MIN_SECRET_LENGTH = 15;
+export const MAX_SECRET_LENGTH = 64;
 /** Accept the previous, current and next minute: slow typing and small clock drift. */
 export const ACCEPTED_MINUTE_OFFSETS = [0, -1, 1] as const;
 
