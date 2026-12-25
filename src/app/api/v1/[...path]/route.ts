@@ -9,4 +9,4 @@ async function route(request: Request, { params }: { params: Promise<{ path: str
   return handle(request, path.join("/"), await startRuntime());
 }
 
-export { route as GET, route as POST };
+export { route as GET, route as POST, route as OPTIONS };

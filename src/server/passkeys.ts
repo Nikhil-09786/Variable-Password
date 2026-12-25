@@ -117,7 +117,7 @@ export async function finishRegistration(
       ]
     );
     if (!added.length) throw new AuthError(409, "passkey_exists", "That passkey is already registered.");
-    await audit(ctx, session.userId, "passkey.added", "warning", { name: input.name }, tx);
+    await audit(ctx, session.userId, "passkey.added", "warning", {}, tx);
     if (count > 0) return { recoveryCodes: null };
     // From now on a passkey is required, so sessions opened without one must end.
     await revokeOtherSessions(ctx, session, tx);
@@ -248,9 +248,9 @@ export async function renamePasskey(ctx: Ctx, session: Session, id: string, name
 export async function revokePasskey(ctx: Ctx, session: Session, id: string): Promise<void> {
   requireRecentProof(ctx, session);
   await ctx.db.transaction(async (tx) => {
-    const rows = await tx.query<{ name: string }>(
+    const rows = await tx.query(
       `update registered_devices set revoked_at = $3
-       where id = $1 and user_id = $2 and revoked_at is null returning device_name as name`,
+       where id = $1 and user_id = $2 and revoked_at is null returning id`,
       [id, session.userId, ctx.now]
     );
     if (!rows.length) throw new AuthError(404, "not_found", "That passkey no longer exists.");
@@ -258,7 +258,7 @@ export async function revokePasskey(ctx: Ctx, session: Session, id: string): Pro
       "update authentication_sessions set revoked_at = $3 where device_id = $1 and id <> $2 and revoked_at is null",
       [id, session.id, ctx.now]
     );
-    await audit(ctx, session.userId, "passkey.removed", "warning", { name: rows[0]!.name }, tx);
+    await audit(ctx, session.userId, "passkey.removed", "warning", {}, tx);
   });
 }
 

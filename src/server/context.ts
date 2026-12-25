@@ -1,3 +1,4 @@
+import type { BreachCheck } from "./breach";
 import type { AuthConfig } from "./config";
 import { keyedHash } from "./crypto";
 import type { Db } from "./db";
@@ -10,6 +11,7 @@ export interface Ctx {
   now: Date;
   ip: string | null;
   userAgent: string | null;
+  checkBreach: BreachCheck;
 }
 
 export const minutesFrom = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
@@ -67,6 +69,7 @@ export async function removeExpired(ctx: Ctx): Promise<void> {
   const dayAgo = minutesFrom(ctx.now, -1440);
   await ctx.db.query("delete from authentication_challenges where expires_at < $1", [dayAgo]);
   await ctx.db.query("delete from login_tickets where expires_at < $1", [dayAgo]);
+  await ctx.db.query("delete from authorization_codes where expires_at < $1", [dayAgo]);
   await ctx.db.query("delete from auth_throttle where window_ends_at < $1", [dayAgo]);
 }
 

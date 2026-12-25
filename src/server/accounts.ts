@@ -12,6 +12,7 @@ import {
 import { audit, clearAccountLimit, limitByAccount, limitByIp, minutesFrom, removeExpired, type Ctx } from "./context";
 import { hashSecret, hashToken, newToken, verifySecret } from "./crypto";
 import { AuthError } from "./errors";
+import { listApps } from "./oidc";
 import { createSession, requireRecentProof, type Session } from "./sessions";
 
 export const TICKET_MINUTES = 5;
@@ -46,12 +47,27 @@ function checkPattern(ctx: Ctx, input: PatternInput): { recipe: CompiledRecipe; 
   return { recipe: compiled.recipe, frame };
 }
 
+async function refuseGuessable(ctx: Ctx, username: string, secret: string): Promise<void> {
+  if (secret.toLowerCase().includes(username.toLowerCase())) {
+    throw new AuthError(400, "weak_secret", "Your secret must not contain your username.");
+  }
+  const leaks = await ctx.checkBreach(secret);
+  if (leaks) {
+    throw new AuthError(
+      400,
+      "leaked_secret",
+      `This secret appears ${leaks.toLocaleString("en-US")} times in known password leaks. Choose another one.`
+    );
+  }
+}
+
 export async function signUp(
   ctx: Ctx,
   input: PatternInput & { username: string; displayName: string }
 ): Promise<{ sessionToken: string }> {
   await limitByIp(ctx);
   const { frame } = checkPattern(ctx, input);
+  await refuseGuessable(ctx, input.username, input.secret);
   const secretHash = await hashSecret(input.secret, ctx.config.pepper);
 
   return ctx.db.transaction(async (tx) => {
@@ -169,6 +185,7 @@ export async function confirmWithCode(ctx: Ctx, session: Session, code: string):
 export async function changePattern(ctx: Ctx, session: Session, input: PatternInput): Promise<void> {
   requireRecentProof(ctx, session);
   const { frame } = checkPattern(ctx, input);
+  await refuseGuessable(ctx, session.username, input.secret);
   const secretHash = await hashSecret(input.secret, ctx.config.pepper);
   await ctx.db.transaction(async (tx) => {
     await tx.query(
@@ -188,7 +205,7 @@ export async function changePattern(ctx: Ctx, session: Session, input: PatternIn
 }
 
 export async function accountOverview(ctx: Ctx, session: Session) {
-  const [[profile], devices, sessions, events, [recovery]] = await Promise.all([
+  const [[profile], devices, sessions, events, [recovery], apps] = await Promise.all([
     ctx.db.query(
       `select p.username, p.display_name as "displayName", p.default_timezone as timezone,
               c.recipe_dsl as dsl, c.join_separator as "joinSeparator", c.updated_at as "patternUpdatedAt"
@@ -216,6 +233,36 @@ export async function accountOverview(ctx: Ctx, session: Session) {
        where user_id = $1 and method_type = 'recovery_code_set' and remaining_uses > 0 and revoked_at is null`,
       [session.userId]
     ),
+    ctx.db.query(
+      `select a.id, a.name, g.scopes, g.last_login_at as "lastUsedAt"
+       from connected_apps g join applications a on a.id = g.application_id
+       where g.user_id = $1 and g.revoked_at is null order by a.name`,
+      [session.userId]
+    ),
   ]);
-  return { profile, devices, sessions, events, recoveryCodesLeft: recovery!.left, mode: session.mode };
+  return { profile, devices, sessions, events, apps, recoveryCodesLeft: recovery!.left, mode: session.mode };
+}
+
+/** Everything UVAS holds about the user, except hashes and keys, which only matter to an attacker. */
+export async function exportData(ctx: Ctx, session: Session) {
+  const { profile, devices, sessions, apps } = await accountOverview(ctx, session);
+  const events = await ctx.db.query(
+    `select event_type as event, severity, metadata, created_at as "createdAt"
+     from audit_logs where user_id = $1 order by created_at`,
+    [session.userId]
+  );
+  await audit(ctx, session.userId, "account.exported");
+  return { exportedAt: ctx.now, profile, devices, sessions, apps, registeredApps: await listApps(ctx, session), events };
+}
+
+/** Deletes the account and everything linked to it. Log entries stay, without the user. */
+export async function deleteAccount(ctx: Ctx, session: Session, username: string): Promise<void> {
+  requireRecentProof(ctx, session);
+  if (username.toLowerCase() !== session.username.toLowerCase()) {
+    throw new AuthError(400, "wrong_username", "Type your username exactly to delete the account.");
+  }
+  await ctx.db.transaction(async (tx) => {
+    await audit(ctx, null, "account.deleted", "warning", {}, tx);
+    await tx.query("delete from profiles where id = $1", [session.userId]);
+  });
 }

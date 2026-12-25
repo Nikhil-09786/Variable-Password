@@ -1,4 +1,13 @@
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  scrypt, timingSafeEqual,
+  type ScryptOptions,
+} from "node:crypto";
 
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const KEY_LENGTH = 32;
@@ -46,3 +55,20 @@ export function newRecoveryCode(): string {
   return symbols.match(/.{4}/g)!.join("-");
 }
 export const normaliseRecoveryCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+const encryptionKey = (pepper: string) => Buffer.from(hkdfSync("sha256", pepper, "", "uvas signing keys", 32));
+
+/** AES-256-GCM, so a changed ciphertext is rejected instead of decrypted to garbage. */
+export function encrypt(text: string, pepper: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(pepper), iv);
+  const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
+}
+
+export function decrypt(sealed: string, pepper: string): string {
+  const raw = Buffer.from(sealed, "base64url");
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(pepper), raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+}

@@ -1,22 +1,24 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { z } from "zod";
 import * as accounts from "./accounts";
+import { checkLeakedPasswords, type BreachCheck } from "./breach";
 import type { AuthConfig } from "./config";
 import type { Ctx } from "./context";
 import type { Db } from "./db";
 import { AuthError } from "./errors";
+import * as oidc from "./oidc";
 import * as passkeys from "./passkeys";
 import * as sessions from "./sessions";
 
 const MAX_BODY_BYTES = 32 * 1024;
 
 const username = z.string().trim().regex(/^[A-Za-z0-9_.-]{3,40}$/, "Use 3 to 40 letters, numbers, dots, dashes or underscores.");
-const code = z.string().min(1).max(128);
+const code = z.string().min(1).max(160);
 const pattern = z.object({
   dsl: z.string().min(1).max(2000),
   joinSeparator: z.string().max(4).default(""),
   timezone: z.string().min(1).max(64),
-  secret: z.string().max(64),
+  secret: z.string().max(128),
   code,
 });
 const id = z.object({ id: z.uuid() });
@@ -113,6 +115,35 @@ const ROUTES: Record<string, Handler> = {
   "POST recovery-codes": async (call) => ({
     recoveryCodes: await passkeys.regenerateRecoveryCodes(call.ctx, await session(call)),
   }),
+  "POST account/export": async (call) => accounts.exportData(call.ctx, await session(call)),
+  "POST account/delete": async (call) => {
+    const input = parse(z.object({ username: z.string().max(80) }), call.body);
+    await accounts.deleteAccount(call.ctx, await session(call), input.username);
+    call.setCookie("session", null);
+  },
+
+  "POST oauth/authorize": async (call) => {
+    const input = parse(
+      z.object({
+        params: z.record(z.string().max(40), z.string().max(2000)),
+        decision: z.enum(["ask", "allow", "deny"]),
+      }),
+      call.body
+    );
+    const current = call.cookies.has("session") ? await session(call).catch(() => null) : null;
+    return oidc.authorize(call.ctx, current, input.params, input.decision);
+  },
+  "GET apps": async (call) => ({ apps: await oidc.listApps(call.ctx, await session(call)) }),
+  "POST apps": async (call) => {
+    const input = parse(
+      z.object({ name: z.string().trim().min(2).max(80), redirectUris: z.array(z.string().max(500)).min(1).max(5) }),
+      call.body
+    );
+    return oidc.createApp(call.ctx, await session(call), input);
+  },
+  "POST apps/delete": async (call) => oidc.deleteApp(call.ctx, await session(call), parse(id, call.body).id),
+  "POST apps/disconnect": async (call) => oidc.disconnectApp(call.ctx, await session(call), parse(id, call.body).id),
+
   "POST sessions/revoke": async (call) => sessions.revokeSession(call.ctx, await session(call), parse(id, call.body).id),
 };
 
@@ -121,10 +152,15 @@ const COOKIES = {
   ticket: { path: "/", maxAge: accounts.TICKET_MINUTES * 60 },
 } as const;
 
-async function readBody(request: Request): Promise<unknown> {
-  if (request.method !== "POST") return undefined;
+async function readText(request: Request): Promise<string> {
   const text = await request.text();
   if (Buffer.byteLength(text) > MAX_BODY_BYTES) throw new AuthError(413, "too_large", "Request is too large.");
+  return text;
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  if (request.method !== "POST") return undefined;
+  const text = await readText(request);
   if (!text) return {};
   try {
     return JSON.parse(text);
@@ -137,7 +173,48 @@ export interface RouterOptions {
   db: Db;
   config: AuthConfig;
   now?: () => Date;
+  checkBreach?: BreachCheck;
 }
+
+const PUBLIC_ROUTES = new Set(["oauth/token", "oauth/userinfo", "oauth/jwks", "health"]);
+
+/**
+ * Endpoints other apps call directly. They ignore cookies completely, which is
+ * what makes it safe to allow requests from any site.
+ */
+async function handleForApps(request: Request, route: string, ctx: Ctx): Promise<Response> {
+  const headers = new Headers({
+    "cache-control": route === "oauth/jwks" ? "public, max-age=300" : "no-store",
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "GET, POST",
+  });
+  try {
+    const call = `${request.method} ${route}`;
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    if (call === "GET health") {
+      await ctx.db.query("select 1");
+      return Response.json({ ok: true }, { headers });
+    }
+    if (call === "GET oauth/jwks") return Response.json(await oidc.publicKeys(ctx), { headers });
+    if (call === "GET oauth/userinfo" || call === "POST oauth/userinfo") {
+      return Response.json(await oidc.userInfo(ctx, request.headers.get("authorization")), { headers });
+    }
+    if (call === "POST oauth/token") {
+      return Response.json(await oidc.exchangeCode(ctx, new URLSearchParams(await readText(request))), { headers });
+    }
+    throw new oidc.OAuthError("invalid_request", "Method not allowed.", 405);
+  } catch (error) {
+    if (error instanceof oidc.OAuthError) {
+      if (error.status === 401 && route === "oauth/userinfo") headers.set("www-authenticate", `Bearer error="${error.error}"`);
+      return Response.json({ error: error.error, error_description: error.description }, { status: error.status, headers });
+    }
+    if (error instanceof AuthError) return Response.json({ error: "invalid_request" }, { status: error.status, headers });
+    console.error("Unhandled OAuth error", error);
+    return Response.json({ error: "server_error" }, { status: 500, headers });
+  }
+}
+
 
 /** The whole auth API as one function: Request in, Response out. */
 export async function handle(request: Request, route: string, options: RouterOptions): Promise<Response> {
@@ -145,6 +222,15 @@ export async function handle(request: Request, route: string, options: RouterOpt
   // __Host- cookies cannot be set by a sibling subdomain, but browsers require HTTPS for them.
   const cookieName = (name: string) => `${config.secureCookies ? "__Host-" : ""}uvas_${name}`;
   const headers = new Headers({ "cache-control": "no-store" });
+  const ctx: Ctx = {
+    db: options.db,
+    config,
+    now: options.now?.() ?? new Date(),
+    ip: config.trustProxy ? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null : null,
+    userAgent: request.headers.get("user-agent"),
+    checkBreach: options.checkBreach ?? checkLeakedPasswords,
+  };
+  if (PUBLIC_ROUTES.has(route)) return handleForApps(request, route, ctx);
 
   try {
     const handler = Object.hasOwn(ROUTES, `${request.method} ${route}`) ? ROUTES[`${request.method} ${route}`] : undefined;
@@ -168,13 +254,7 @@ export async function handle(request: Request, route: string, options: RouterOpt
     }
 
     const result = await handler({
-      ctx: {
-        db: options.db,
-        config,
-        now: options.now?.() ?? new Date(),
-        ip: config.trustProxy ? (request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null) : null,
-        userAgent: request.headers.get("user-agent"),
-      },
+      ctx,
       body: await readBody(request),
       cookies,
       setCookie(name, value) {
