@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "UVAS — Universal Variable Authentication System",
   description:
-    "Programmable variable-driven authentication pattern studio, restricted AST simulator, and cryptographic identity architecture.",
+    "A login system where the password changes every minute: a secret part, a part you work out from the clock, and a passkey.",
 };
 
 export default function RootLayout({

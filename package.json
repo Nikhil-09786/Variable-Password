@@ -1,6 +1,6 @@
 {
   "name": "uvas-platform",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "UVAS (Universal Variable Authentication System) — Programmable variable-driven pattern studio and cryptographic authentication platform.",
   "scripts": {
@@ -10,23 +10,39 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "attack:sim": "tsx scripts/attack-sim.ts",
+    "db:migrate": "tsx scripts/migrate.mts",
+    "test:e2e": "tsx e2e/login.mts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "jose": "^6.3.1",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.15.21",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.5",
     "@types/react-dom": "^19.1.5",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.3.3",
+    "openid-client": "^6.9.1",
+    "playwright": "^1.66.1",
     "tailwindcss": "^4.1.7",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.4"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

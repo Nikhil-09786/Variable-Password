@@ -1,79 +1,60 @@
-# UVAS — Architecture & Phase 1 Blueprint
-
-## 1. Core Architectural Philosophy
-
-**UVAS (Universal Variable Authentication System)** separates **human-centric pattern personalization** from **cryptographic proof of identity**:
-
-- **Patterns are NOT secrets**: Date, time, day-of-week, and deterministic transformations are predictable inputs. They provide a memorable, dynamic, personalized interaction layer (Manual / Hybrid UX), never standalone cryptographic proof.
-- **Cryptographic Identity**: Real authentication relies on WebAuthn / FIDO2 passkeys (asymmetric device-bound key pairs), unique single-use server challenges, origin/RP ID verification, and HTTP-only session tokens.
-- **Restricted AST Pattern Engine**: User patterns compile into a strictly typed, depth-bounded Abstract Syntax Tree (AST). Arbitrary JavaScript, Python, or `eval()` is never executed.
-
-## 2. Six Modular Subsystems
-
-1. **User Application (`src/app/`)**: Next.js App Router UI, responsive navigation shell, dashboards, and user workflows.
-2. **Pattern Studio (`src/components/studio/`)**: Visual node/block builder, Variable Library, Format & Transformation pipeline, Conditional Logic builder (`IF` / `ELSE IF` / `ELSE`), Drag-and-Drop arrangement, Templates, Version History, and Restricted DSL Editor.
-3. **Pattern Evaluation Engine (`src/lib/pattern-engine/`)**: Pure TypeScript deterministic evaluator (`evaluatePattern`), date/time timezone extractor (`Intl.DateTimeFormat`), Roman numeral & format converters, string/math/formatting transformers, restricted DSL parser (`parseExpressionDsl`) and serializer (`serializeAstToDsl`), and step-by-step execution tracer.
-4. **Authentication Engine (`Phase 3–4`)**: WebAuthn challenge generation, single-use challenge validation, signature verification, hybrid manual + passkey orchestration, session lifecycle.
-5. **Cryptographic Security Layer (`Phase 3–4`)**: RP/Origin validation, rate limiting, CSRF protection, recovery code hashing, audit logging.
-6. **Developer Integration Platform (`Phase 5`)**: OAuth 2.0 Authorization Code + PKCE, OpenID Connect IdP endpoints, application registry, SDKs.
-
-## 3. Proposed Folder Structure
+# Architecture
 
 ```text
-Variable-Password/
-├── docs/
-│   └── ARCHITECTURE.md
-├── supabase/
-│   └── migrations/
-│       └── 0001_initial_schema.sql
-├── src/
-│   ├── app/
-│   │   ├── globals.css
-│   │   ├── layout.tsx
-│   │   ├── page.tsx                  # Landing page & orbital architecture overview
-│   │   ├── studio/page.tsx           # Pattern Studio (Visual + DSL + Live Preview)
-│   │   ├── simulator/page.tsx        # Dedicated Pattern Simulator & Trace Inspector
-│   │   ├── patterns/page.tsx         # My Patterns (CRUD, Archive, Version History)
-│   │   └── architecture/page.tsx     # Honest Security & Schema Roadmap (Phases 2–6)
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── AppShell.tsx
-│   │   │   └── SecurityBanner.tsx
-│   │   ├── studio/
-│   │   │   ├── VariableLibraryPanel.tsx
-│   │   │   ├── PatternCanvas.tsx
-│   │   │   ├── BlockInspector.tsx
-│   │   │   ├── ConditionEditor.tsx
-│   │   │   ├── DslEditorPanel.tsx
-│   │   │   ├── TemplatePickerModal.tsx
-│   │   │   └── VersionHistoryDrawer.tsx
-│   │   └── simulator/
-│   │       └── SimulatorPanel.tsx
-│   └── lib/
-│       ├── pattern-engine/
-│       │   ├── types.ts              # Strict AST, Variable, Transform, Trace types
-│       │   ├── variables.ts          # Variable catalog (Time, Date, Advanced) + extraction
-│       │   ├── transformations.ts    # String, Math, Formatting operations (zero-preserving)
-│       │   ├── conditions.ts         # IF / ELSE IF / ELSE + AND / OR / NOT evaluator
-│       │   ├── evaluator.ts          # Depth-bounded AST evaluator with full step trace
-│       │   ├── dsl.ts                # Restricted Expression Language parser & serializer
-│       │   ├── templates.ts          # Seeded starter templates
-│       │   └── __tests__/
-│       │       └── engine.test.ts    # Comprehensive Vitest suite
-│       └── storage/
-│           └── pattern-store.ts      # Repository abstraction (localStorage in Phase 1, Supabase in Phase 2)
-├── package.json
-├── tsconfig.json
-├── next.config.ts
-├── postcss.config.mjs
-└── vitest.config.ts
+Browser                               Server (Next.js route handler)            PostgreSQL
+-------                               ------------------------------            ----------
+Pattern Studio, Simulator  ─┐
+Attack Lab                 ─┼─ src/lib/pattern-engine   (shared: same code on both sides)
+Sign up, Sign in, Account  ─┘  src/lib/variable-login
+        │
+        └── /api/v1/* ──────────────► src/server/router.ts ──► accounts, passkeys ──► db.ts
+                                                               and sessions
 ```
 
-## 4. Development Phases
+## Layers
 
-- **Phase 1 (Current)**: Pattern Studio, Variable Library, Formats, Transformations, Conditional Logic, Drag-and-Drop Arrangement, Restricted Expression DSL, Pattern Simulator, Pattern Management + Version History, Initial DB Migration.
-- **Phase 2**: Supabase Auth, Profiles, Postgres Pattern Persistence with RLS, User Dashboard & Settings.
-- **Phase 3**: WebAuthn / Passkey registration, single-use cryptographic challenges, verification, Device Management.
-- **Phase 4**: Hybrid Authentication Mode (Manual Pattern UX + Passkey authorization), Recovery Codes, Audit Logs.
-- **Phase 5**: Developer Portal, OAuth 2.0 + PKCE, OpenID Connect IdP, TypeScript/React/Next.js/Node.js SDKs.
-- **Phase 6**: Security Audit, Rate Limiting, Penetration & Performance Testing, Production Vercel Deployment.
+| Folder | Job |
+| --- | --- |
+| `src/lib/pattern-engine` | Parses and evaluates pattern rules. Pure functions, no `eval`. |
+| `src/lib/variable-login` | Turns a rule into a login recipe: frames, secret extraction, safety checks, attack simulation. |
+| `src/server` | Everything that needs trust. `router.ts` is one function, Request in and Response out, so tests call the real API without a web server. |
+| `src/components`, `src/app` | Pages. |
+| `supabase/migrations` | Schema, applied in order by `src/server/db.ts`. |
+
+## Signing in
+
+```text
+username + code ──► limit attempts ──► check code ──► claim frame
+                                                          │
+                             no passkey ◄─────────────────┴──► has passkey
+                                 │                                 │
+                              session                    5-minute ticket cookie
+                                                                   │
+                                                     passkey or recovery code
+                                                                   │
+                                                                session
+```
+
+"Use only a passkey" skips the code: the device proves possession, and its fingerprint, face or PIN check proves the person.
+
+## Signing in to another site
+
+```text
+Other site ──► /authorize ──► sign in if needed ──► consent (first time) ──► back with a one-minute code
+Other site ──► /api/v1/oauth/token (code + PKCE proof) ──► signed ID token
+```
+
+`src/server/oidc.ts` holds the provider. `/demo` is a pretend site that uses only the public endpoints. It shares an address with UVAS for convenience, so it shows the flow and not the isolation between two real sites.
+
+## Decisions
+
+- **A recipe is checked when it is saved.** It must contain the secret exactly once and outside any IF, change every minute, and work on 180 sample dates across a year. A bad rule fails at sign-up and not at 23:59 on 31 December.
+- **Two database drivers, one set of SQL.** Development and tests use PostgreSQL compiled to WebAssembly (PGlite). Production uses any PostgreSQL server. The API tests run on both.
+- **UVAS is its own identity provider.** Migration 0002 removes the link to Supabase Auth. It also drops 0001 policies that would have let a signed-in client edit its own public key and signature counter.
+- **Races are settled by the database.** Used codes, challenges, tickets, recovery codes and attempt counts each change in one atomic statement.
+- **Endpoints for other apps ignore cookies.** That is what makes it safe for them to accept requests from any site.
+- **Time is an input.** Every operation receives `now`, so tests cover expiry, midnight and daylight saving without waiting.
+
+## Not used yet
+
+`patterns`, `pattern_versions`, `pattern_variables` and `pattern_rules` are for syncing the studio.

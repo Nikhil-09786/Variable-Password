@@ -5,65 +5,62 @@ import { SecurityBanner } from "@/components/layout/SecurityBanner";
 const PHASES = [
   {
     phase: "Phase 1",
-    title: "Pattern Studio, Evaluation Engine & Simulator",
+    title: "Pattern Studio, engine and simulator",
     status: "implemented",
     items: [
-      "Categorized Variable Library (Time, Date, Advanced)",
-      "Zero-preserving Formatters & String/Math/Formatting Transformations",
-      "Depth-bounded Conditional Logic (IF / ELSE IF / ELSE, AND / OR / NOT)",
-      "Drag-and-Drop Canvas + Restricted DSL Parser (zero eval)",
-      "Pattern Simulator with Step Trace & Version History",
+      "Date and time variables with formats and transformations",
+      "IF / ELSE rules with AND, OR and NOT",
+      "A restricted pattern language that never runs JavaScript",
+      "Simulator with step-by-step trace, and version history",
     ],
   },
   {
     phase: "Phase 2",
-    title: "User Platform & Supabase PostgreSQL Persistence",
-    status: "schema_ready",
+    title: "Variable-password login",
+    status: "implemented",
     items: [
-      "12-table PostgreSQL schema with Row Level Security (0001_initial_schema.sql)",
-      "User Registration, Login, Profile & Settings pages",
-      "Cloud Pattern sync across devices",
+      "Accounts on PostgreSQL",
+      "Secret part checked against a peppered scrypt hash",
+      "Each code works once, within a minute either side",
+      "Attack Lab that measures how strong a pattern is",
     ],
   },
   {
     phase: "Phase 3",
-    title: "Authentication Engine & WebAuthn / Passkeys",
-    status: "planned",
+    title: "Passkeys and devices",
+    status: "implemented",
     items: [
-      "FIDO2 / WebAuthn registration & public-key storage only",
-      "Single-use expiring cryptographic challenges & RP/origin checks",
-      "Device Management & instant revocation",
+      "Passkey as a second step, or on its own",
+      "Single-use challenges tied to this site's address",
+      "Rename and remove passkeys; warning if one looks copied",
     ],
   },
   {
     phase: "Phase 4",
-    title: "Hybrid Experience & Account Recovery",
-    status: "planned",
+    title: "Recovery and account safety",
+    status: "implemented",
     items: [
-      "Manual Pattern UX backed by Passkey authorization",
-      "Automatic biometric / device PIN passkey flow",
-      "Hashed recovery codes & security audit logs",
+      "Ten one-time recovery codes",
+      "Attempt limits per account and per network address",
+      "Fresh proof before security changes",
+      "Session control and an append-only security log",
     ],
   },
   {
     phase: "Phase 5",
-    title: "Universal Developer Platform & OpenID Connect",
-    status: "planned",
+    title: "Sign in to other apps",
+    status: "implemented",
     items: [
-      "Developer Portal & OAuth 2.0 Authorization Code + PKCE",
-      "OpenID Connect IdP discovery & signed ID tokens",
-      "TypeScript, React, Next.js & Node.js SDKs",
+      "OpenID Connect provider with PKCE",
+      "A different user id for each app",
+      "Demo app, consent page and developer page",
     ],
   },
   {
     phase: "Phase 6",
-    title: "Security Audit, Rate Limiting & Production Hardening",
+    title: "Independent review",
     status: "planned",
-    items: [
-      "API rate limiting, CSRF protection & security headers",
-      "Automated penetration & load testing",
-      "Production Vercel deployment & monitoring",
-    ],
+    items: ["Outside security review", "Load testing and monitoring", "Pattern sync between devices"],
   },
 ] as const;
 
@@ -80,6 +77,13 @@ const SCHEMA_TABLES = [
   "connected_apps",
   "recovery_methods",
   "audit_logs",
+  "login_credentials",
+  "used_code_frames",
+  "login_tickets",
+  "auth_throttle",
+  "signing_keys",
+  "authorization_codes",
+  "access_tokens",
 ] as const;
 
 export default function ArchitecturePage() {
@@ -92,18 +96,13 @@ export default function ArchitecturePage() {
           <div className="flex items-center gap-2">
             <Database className="h-5 w-5 text-sky-400" />
             <h1 className="text-lg font-bold text-white">
-              Database Schema &amp; Row Level Security Blueprint
+              What the database holds
             </h1>
           </div>
           <p className="text-xs leading-relaxed text-slate-300">
-            The initial migration at{" "}
-            <code className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-sky-300">
-              supabase/migrations/0001_initial_schema.sql
-            </code>{" "}
-            defines all 12 core tables with PostgreSQL Row Level Security (RLS). Private passkey
-            credentials never leave user devices —{" "}
-            <code className="font-mono text-emerald-300">registered_devices</code> stores only
-            COSE public keys and signature counters.
+            Your secret, recovery codes and session tokens are stored only as hashes, and full codes are not
+            stored at all. For passkeys it keeps the public key, because the private key never leaves your device. Every table has row level security on,
+            so only the UVAS server can read it. The four studio pattern tables exist but are not used yet.
           </p>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -123,7 +122,7 @@ export default function ArchitecturePage() {
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-indigo-400" />
             <h2 className="text-base font-bold text-white">
-              Incremental 6-Phase Build Roadmap
+              What is built and what is next
             </h2>
           </div>
 
@@ -134,8 +133,6 @@ export default function ArchitecturePage() {
                 className={`rounded-2xl border p-5 space-y-3 ${
                   p.status === "implemented"
                     ? "border-emerald-500/35 bg-emerald-950/15"
-                    : p.status === "schema_ready"
-                    ? "border-sky-500/30 bg-sky-950/15"
                     : "border-slate-800/90 bg-[#0b1121]/90"
                 }`}
               >
@@ -145,15 +142,11 @@ export default function ArchitecturePage() {
                   </span>
                   {p.status === "implemented" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" /> Implemented &amp; Tested
-                    </span>
-                  ) : p.status === "schema_ready" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-sky-300">
-                      <Database className="h-3 w-3" /> SQL Migration Ready
+                      <CheckCircle2 className="h-3 w-3" /> Built
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-slate-400">
-                      <Clock className="h-3 w-3" /> Upcoming
+                      <Clock className="h-3 w-3" /> Planned
                     </span>
                   )}
                 </div>

@@ -102,7 +102,7 @@ export default function MyPatternsPage() {
             <h1 className="text-lg font-bold text-white">My Patterns</h1>
             <p className="text-xs text-slate-400">
               Manage personal, banking, work, and backup pattern configurations with version snapshots.
-              Stored locally in Phase 1; synced to Supabase RLS in Phase 2.
+              Saved in this browser.
             </p>
           </div>
 

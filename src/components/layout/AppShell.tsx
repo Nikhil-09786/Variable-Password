@@ -5,21 +5,34 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Blocks,
+  BookOpen,
+  BriefcaseBusiness,
+  Code2,
   FlaskConical,
   FolderKanban,
   Layers,
   Menu,
   Orbit,
   Shield,
+  Swords,
+  UserRound,
   X,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Orbit },
+  { href: "/learn", label: "How it works", icon: BookOpen },
   { href: "/studio", label: "Pattern Studio", icon: Blocks },
   { href: "/simulator", label: "Simulator", icon: FlaskConical },
+  { href: "/lab", label: "Attack Lab", icon: Swords },
+  { href: "/demo", label: "Demo app", icon: BriefcaseBusiness },
+  { href: "/account", label: "Account", icon: UserRound },
+] as const;
+
+const MORE_ITEMS = [
   { href: "/patterns", label: "My Patterns", icon: FolderKanban },
-  { href: "/architecture", label: "Security & Roadmap", icon: Layers },
+  { href: "/developers", label: "Developers", icon: Code2 },
+  { href: "/architecture", label: "Security", icon: Layers },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -38,17 +51,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-wider text-slate-100">UVAS</span>
-                <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300">
-                  Phase 1
-                </span>
               </div>
-              <p className="hidden text-[11px] text-slate-400 sm:block">
+              <p className="hidden text-[11px] text-slate-400 xl:block">
                 Universal Variable Authentication System
               </p>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary Navigation">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary Navigation">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -73,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-2 text-slate-300 hover:text-white md:hidden"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-2 text-slate-300 hover:text-white lg:hidden"
             aria-label="Toggle navigation menu"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -81,9 +91,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {mobileOpen && (
-          <nav className="border-t border-slate-800 bg-[#080d1a] px-4 py-3 md:hidden" aria-label="Mobile Navigation">
+          <nav className="border-t border-slate-800 bg-[#080d1a] px-4 py-3 lg:hidden" aria-label="Mobile Navigation">
             <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
+              {[...NAV_ITEMS, ...MORE_ITEMS].map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
@@ -112,11 +122,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-slate-800/80 bg-[#050811] py-6 text-xs text-slate-400">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>
-            UVAS Platform — Phase 1: Pattern Studio, Evaluation Engine &amp; Simulator.
-          </p>
-          <p className="text-slate-500">
-            Predictable patterns are personalization UX only; identity security requires WebAuthn cryptographic proofs.
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="More pages">
+            {MORE_ITEMS.map((item) => (
+              <Link key={item.href} href={item.href} className="hover:text-white">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <p className="text-slate-400">
+            A student project by Nikhil Yadav. Not audited; don&apos;t protect real accounts with it.
           </p>
         </div>
       </footer>

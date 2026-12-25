@@ -28,9 +28,11 @@ export function formatConditionExpr(expr: ConditionExpr): string {
 
 function formatOperand(op: ConditionOperand): string {
   if (op.kind === "variable") {
-    return op.variableId.toUpperCase();
+    const name = op.variableId.toUpperCase();
+    const isDefault = !op.formatId || op.formatId === VARIABLE_MAP[op.variableId]?.defaultFormat;
+    return isDefault ? name : `${name}@${op.formatId}`;
   }
-  return `"${op.value}"`;
+  return JSON.stringify(op.value);
 }
 
 function operatorToSymbol(op: ComparisonOperator): string {

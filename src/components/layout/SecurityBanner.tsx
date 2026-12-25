@@ -11,7 +11,7 @@ export function SecurityBanner({ compact = false }: SecurityBannerProps) {
         <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
         <span>
           <strong>Simulation &amp; Personalization Layer:</strong> Patterns run in a restricted AST sandbox (no{" "}
-          <code className="font-mono text-emerald-300">eval</code>, no production keys). Real authentication uses WebAuthn passkeys (Phase 3).
+          <code className="font-mono text-emerald-300">eval</code>, no production keys). Sign-in adds a secret part and a passkey.
         </span>
       </div>
     );
@@ -26,19 +26,15 @@ export function SecurityBanner({ compact = false }: SecurityBannerProps) {
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-100">
-              Cryptographic Security Boundary Active
+              A pattern alone is not a secret
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
-              Variable patterns are deterministic personalization experiences — never standalone secrets.
-              This simulator never accesses private keys or generates production login signatures, and executes only a
-              restricted, depth-bounded AST (never arbitrary JS or Python).
+              Date and time patterns are predictable, so on their own they are not secrets. To sign in, a pattern
+              must also contain your secret part (USER_CONSTANT), and a passkey adds a second lock. Patterns run in a
+              restricted language, never as JavaScript.
             </p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          AST Sandbox Verified
-        </span>
       </div>
     </div>
   );

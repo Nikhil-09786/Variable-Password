@@ -246,12 +246,6 @@ function tokenize(input: string): { ok: true; tokens: Token[] } | { ok: false; e
       continue;
     }
 
-    if ("+-(),=><".includes(ch)) {
-      tokens.push({ kind: "symbol", value: ch, pos: i });
-      i += 1;
-      continue;
-    }
-
     if (/[0-9]/.test(ch) || (ch === "-" && /[0-9]/.test(input[i + 1] ?? ""))) {
       const start = i;
       let numStr = ch;
@@ -265,6 +259,12 @@ function tokenize(input: string): { ok: true; tokens: Token[] } | { ok: false; e
         return { ok: false, error: `Invalid number "${numStr}" at position ${start}.` };
       }
       tokens.push({ kind: "number", value: num, pos: start });
+      continue;
+    }
+
+    if ("+-(),=><".includes(ch)) {
+      tokens.push({ kind: "symbol", value: ch, pos: i });
+      i += 1;
       continue;
     }
 
@@ -456,6 +456,9 @@ class DslParser {
         const fmtTok = this.consume();
         if (fmtTok.kind !== "ident") {
           throw new Error(`Expected format identifier after "@" at position ${fmtTok.pos}.`);
+        }
+        if (!VARIABLE_MAP[mapped].formats.some((f) => f.id === fmtTok.value)) {
+          throw new Error(`Format "${fmtTok.value}" is not valid for variable ${mapped}.`);
         }
         formatId = fmtTok.value;
       }
