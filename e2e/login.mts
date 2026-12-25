@@ -10,7 +10,7 @@ import { rm } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
 
 const ORIGIN = "http://localhost:3100";
-const SECRET = "mango#tree7";
+const SECRET = "plum-otter-velvet-41";
 const RULE = "ADD(DATE, 7) + USER_CONSTANT + ADD(MINUTE, 23) + HOUR";
 const ZONE = "Asia/Kolkata";
 const shots = process.env.E2E_SHOTS;
@@ -118,6 +118,37 @@ try {
   await page.waitForURL("**/account");
   step("sign in with only a passkey");
 
+  await page.goto(`${ORIGIN}/demo`);
+  await shot(page, "demo");
+  await page.getByRole("button", { name: "Sign in with UVAS" }).click();
+  await page.getByRole("heading", { name: /Sign in to Maple Careers/ }).waitFor();
+  await shot(page, "consent");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("heading", { name: "Welcome, Asha Rao" }).waitFor();
+  await page.getByText("You signed in with a passkey").waitFor();
+  assert.equal(page.url(), `${ORIGIN}/demo`, "the code must not stay in the address bar");
+  await shot(page, "demo-signed-in");
+  step("sign in to another website with UVAS");
+
+  await page.goto(`${ORIGIN}/account`);
+  await page.getByText("Maple Careers (demo)").waitFor();
+  await signOut();
+  await page.goto(`${ORIGIN}/demo`);
+  await page.getByRole("button", { name: "Sign in with UVAS" }).click();
+  await page.waitForURL("**/login");
+  await page.getByRole("button", { name: "Use only a passkey" }).click();
+  await page.getByRole("heading", { name: "Welcome, Asha Rao" }).waitFor();
+  step("signed out: the website sends you to sign in and gets you back");
+
+  await page.goto(`${ORIGIN}/developers`);
+  await page.getByLabel("App name").fill("My Shop");
+  await page.getByLabel("Return addresses").fill("https://shop.example/callback");
+  await page.getByRole("button", { name: "Register" }).click();
+  await page.getByRole("heading", { name: "My Shop" }).waitFor();
+  await shot(page, "developers");
+  await page.goto(`${ORIGIN}/account`);
+  step("register an app");
+
   await signOut();
   await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
   await nextMinute();
@@ -135,7 +166,7 @@ try {
   await page.getByRole("button", { name: "Mental maths" }).click();
   await page.waitForTimeout(500);
   await shot(page, "lab-maths");
-  for (const route of ["studio", "simulator", "patterns", "architecture"]) {
+  for (const route of ["learn", "studio", "simulator", "patterns", "architecture"]) {
     await page.goto(`${ORIGIN}/${route}`);
     await page.waitForLoadState("networkidle");
     await shot(page, route);
@@ -143,7 +174,7 @@ try {
   step("attack lab and Phase 1 pages load");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of ["", "signup", "login", "account", "lab"]) {
+  for (const route of ["", "signup", "login", "account", "lab", "learn", "demo", "developers"]) {
     await page.goto(`${ORIGIN}/${route}`);
     await page.waitForLoadState("networkidle");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -151,6 +182,17 @@ try {
     await shot(page, `phone-${route || "home"}`);
   }
   step("no sideways scrolling on a phone");
+
+  await page.goto(`${ORIGIN}/learn`);
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Next" }).click();
+  await page.getByText("You're in").waitFor();
+  await page.goto(`${ORIGIN}/account`);
+  await page.getByLabel(/To delete your account/).fill("asha");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.waitForURL(`${ORIGIN}/`);
+  await page.goto(`${ORIGIN}/account`);
+  await page.waitForURL("**/login");
+  step("delete the account");
 
   assert.deepEqual(problems, []);
   step("no browser errors");
